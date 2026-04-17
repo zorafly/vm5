@@ -1,0 +1,99 @@
+#version 430 core
+
+#define max_zombies 256
+
+/* Zombie classes */
+#define basic 0
+#define runner 1
+#define bomb_runner 2
+#define sniper 3
+#define bomb_sniper 4
+#define kpop_dancer 5
+
+/* Actions */
+#define move_away 0
+#define move_to 1
+#define cover 2
+#define dodge 3
+#define block 4
+#define attack 5
+#define shoot 6
+#define rest 7
+#define detonate 8
+#define dance 9
+
+/* World tiles */
+#define wall 0
+#define empty 1
+#define zombie 2
+#define player 3
+
+/* Behavioral inputs for each zombie */
+#define in_cover 0
+#define nearest_enemy_hp 1
+#define nearest_enemy_distance 2
+#define nearest_enemy_in_cover 3
+#define nearest_enemy_direction 4
+#define hp 5
+#define ap 6
+
+/* Return mask for `_up' amount of upper bits from a `_bits' wide value */
+#define UMASK(_up, _bits) (((1U << _up) - 1) << (_bits - _up))
+/* Return mask for `_low' amount of lower bits from any width value */
+#define LMASK(_low) ((1U << _low) - 1)
+
+/* ID of a particular zombie for a single shader invocation */
+uint me;
+
+/* Excess invocations terminate immediately at the start of main() */
+layout (local_size_x = max_zombies, local_size_y = 1, local_size_z = 1) in;
+
+/* Map of zombie IDs */
+layout (std430, binding=1) buffer zombie_id_buf {
+	uint zombie_id[];	
+};
+
+/* Output buffer where each zombie stores its chosen action */
+layout (std430, binding=2) buffer zombie_action_buf {
+	uint zombie_action[];
+};
+
+/* Global inputs which stay the same for a single game session */
+struct global_inputs {
+	uint n_inputs;
+	uint n_zombies;
+	uint n_players;
+	uint n_programs;
+	uint width;
+	uint height;
+};
+layout (binding=3) uniform global_buf {
+	global_inputs global;
+};
+
+/* World map */
+struct tile {
+	uint type;
+	uint id; 
+	uint lock;
+	uint pad;
+};
+layout (std430, binding=4) buffer world_data_buf {
+	tile world_data[];
+};
+
+/* Class of each zombie */
+layout (std430, binding=5) buffer zombie_class_buf {
+	uint zombie_class[];
+};
+
+/* Behavior inputs for each zombie */
+layout (std430, binding=6) buffer zombie_behavior_buf {
+	uint zombie_behavior[];
+};
+
+/* Behavior programs */
+layout (std430, binding=7) buffer program_buf {
+	uint program[];
+};
+

@@ -1,0 +1,14 @@
+/******************************************************************************
+** zai_inputs.comp - Behavior input calculation for zombie AI
+** Copyright 2022 - April May
+** This file is licensed under the Mozilla Public License version 2.0,
+** available at this URL: https://www.mozilla.org/en-US/MPL/2.0/
+*******************************************************************************
+** This compute shader snippet calculates the inputs needed to pass to each
+** zombies virtual behavior program.
+******************************************************************************/
+
+uint calc_in_cover()
+{
+	return 0;
+}

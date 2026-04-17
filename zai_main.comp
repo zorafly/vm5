@@ -1,0 +1,26 @@
+/******************************************************************************
+** zai_main.comp - Entry point for ZAI shader invocations
+** Copyright 2022 - April May
+** This file is licensed under the Mozilla Public License version 2.0,
+** available at this URL: https://www.mozilla.org/en-US/MPL/2.0/
+******************************************************************************/
+
+void main()
+{
+	uint state = 0;
+	/* Immediately terminate unneeded, excess shader invocations */
+	if (gl_GlobalInvocationID.x >= global.n_zombies) {
+		return;
+	}
+	/* Map this invocation to a particular zombie and behavior program */
+	me = zombie_id[gl_GlobalInvocationID.x];
+	/* Calculate behavioral inputs */
+	
+	/* Run program to completion */
+	while (state == 0) {
+		state = vm_step();
+	}
+	/* Synchronize all invocations at this point */
+	barrier();
+	/* Handle action */
+}

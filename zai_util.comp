@@ -1,0 +1,73 @@
+/******************************************************************************
+** zai_util.comp - Utility/support functions for zombie AI shaders 
+** Copyright 2022 - April May
+** This file is licensed under the Mozilla Public License version 2.0,
+** available at this URL: https://www.mozilla.org/en-US/MPL/2.0/
+*******************************************************************************
+** This compute shader snippet implements various small, uncategorized
+** functions needed by the ZAI shaders.
+******************************************************************************/
+
+/* Convert a euler rotation value to a 2D vector representing one of
+   8 cardinal directions */
+vec2 degree_to_direction(double r)
+{
+	if (r > 320 || r < 40) {
+		return vec2(0, 1);
+	}
+	if (r < 80) {
+		return vec2(1, 1);
+	}
+	if (r < 120) {
+		return vec2(1, 0);
+	}
+	if (r < 160) {
+		return vec2(1, -1);
+	}
+	if (r < 200) {
+		return vec2(0, -1);
+	}
+	if (r < 240) {
+		return vec2(-1, -1);
+	}
+	if (r < 280) {
+		return vec2(-1, 0);
+	}
+	if (r < 320) {
+		return vec2(-1, 1);
+	}
+	return vec2(0, 0);
+}
+
+/* Index into a two-dimensional array */
+uint idx2(uint x, uint y, uint w)
+{
+	return w * y + x;
+}
+
+/* Act on zombie AP score */
+void ap_add(int x)
+{
+	uint y = idx2(me, ap, global.n_zombies);
+	zombie_behavior[y] += x;
+}		
+
+/* Perform action and subtract from AP score */
+void act(uint action){
+	zombie_action[me] = action;
+	switch(action) {
+	case block:
+	case rest:
+	case detonate:
+		return;
+	};
+	ap_add(-1);
+}
+
+/* Return (x, y, type) or all zeroes for no obstacles */
+uvec3 cast_ray(uint x, uint y, uint r)
+{
+	uvec3 ret = {0, 0, 0};
+	return ret;
+}
+

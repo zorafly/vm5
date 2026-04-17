@@ -1,0 +1,205 @@
+/******************************************************************************
+** zai_vm.comp - Virtual Machine implementation for zombie behavior chains 
+** Copyright 2022 - April May
+** This file is licensed under the Mozilla Public License version 2.0,
+** available at this URL: https://www.mozilla.org/en-US/MPL/2.0/
+*******************************************************************************
+** This compute shader snippet implements an extremely simple, 16-bit,
+** 4-opcode virtual machine which drives all decisions made and actions taken
+** by zombies. Each combat turn, a zombie runs through a virtual program,
+** supplying behavioral inputs such as "nearest enemy distance" and "nearest
+** enemy direction" to the VM as parameters. These inputs are calculated before
+** the virtual program is run. The VM is only responsible for making decisions.
+** A virtual program calculates an action for the zombie to take and returns.
+** It is up to the post-VM GLSL code to actually handle the action.
+** Note this is NOT a standalone shader - it is appended along with the other
+** files in this directory to create a single, large GLSL file.
+******************************************************************************/
+
+/* Opcodes */
+#define cmp 0
+#define cmp2 1
+#define jmp 2
+#define ret 3
+
+/* Condition flags */
+#define none 0
+#define zf 1
+#define ef 2
+#define gf 3
+#define lf 4
+#define af 5
+#define bf 6
+
+/* Condition codes */
+#define zc 1
+#define ec 2
+#define gc 3
+#define lc 4
+#define gec 5
+#define lec 6
+
+/* Virtual machine data */
+struct {
+	/* Instruction pointer */
+	uint ip;
+	/* Raw instruction data */
+	uint raw;
+	/* Comparison result */
+	uint res;
+} machine;
+
+/* Decoded instruction data */
+struct {
+	uint op;
+	uint idx;
+	uint imm;
+} instruction;
+
+/* Fetch the instruction at the current IP and store in machine.raw */
+void vm_fetch()
+{
+	/* Each instruction is 16-bits wide, but the program is stored as
+	   an array of 32-bit uints - thus, we must divide IP by 2 and 
+	   determine whether to extract the upper or lower half of the 
+	   selected uint */
+	uint x = idx2(zombie_class[me], machine.ip / 2, global.n_programs);
+	if (machine.ip % 2 != 0) {
+		machine.raw = program[x] & UMASK(16, 32);
+	}
+	else {
+		machine.raw = program[x] & LMASK(16);
+	}
+	machine.ip++;
+}
+
+/* Decode the packed data in machine.raw into the instruction structure */
+void vm_decode()
+{
+	instruction.op = machine.raw & LMASK(4);
+	machine.raw >>= 4;
+	instruction.idx = machine.raw & LMASK(4);
+	machine.raw >>= 4;
+	instruction.imm = machine.raw & LMASK(8);
+}
+
+/* Compare two values and store the result in machine.res */
+void vm_compare(uint a, uint b) {
+	int x = int(a);
+	int y = int(b);
+	machine.res = 0;
+	if (a == 0) {
+		machine.res |= zf;
+	}
+	if (a == b) {
+		machine.res |= ef;
+		return;
+	}
+	if (a > b) {
+		machine.res |= af;
+	}
+	if (a < b) {
+		machine.res |= bf;
+	}
+	if (x > y) {
+		machine.res |= gf;
+	}
+	if (x < y) {
+		machine.res |= lf;
+	}
+}
+
+/* Compare a behavior input against an immediate value */
+void vm_execute_cmp()
+{
+	uint x = idx2(me, instruction.idx, global.n_zombies);
+	vm_compare(zombie_behavior[x], instruction.imm);
+}		
+
+/* Compare two behavior inputs */
+void vm_execute_cmp2()
+{
+	uint x = idx2(me, instruction.idx, global.n_zombies);
+	uint y = idx2(me, instruction.imm, global.n_zombies);
+	vm_compare(zombie_behavior[x], zombie_behavior[y]);
+}
+
+/* Check a condition code 
+   Technically, we only support signed arithmetic in comparisons.
+   It would not be difficult to extend if needed. 
+   The index field of instructions is wide enough for more condition codes. */
+uint vm_compare_condition(uint cc)
+{
+	uint x = 0;
+	uint y = 0;
+	switch(cc) {
+	case none:
+		return 0;
+	case zc:
+		x = machine.res & zf;
+		break;
+	case ec:
+		x = machine.res & ef;
+		break;
+	case gc:
+		x = machine.res & gf;
+		break;
+	case lc:
+		x = machine.res & lf;
+		break;
+	case gec:
+		x = machine.res & ef;
+		y = machine.res & gf;
+		break;
+	case lec:
+		x = machine.res & ef;
+		y = machine.res & lf;
+		break;
+	}
+	if (x == 0 && y == 0) {
+		return 1;
+	}
+	return 0;
+}
+
+/* Jump to another point in the program */
+void vm_execute_jmp()
+{
+	if (vm_compare_condition(instruction.idx) == 0) {
+		machine.ip = instruction.imm;
+	}
+}
+
+/* Final program output */
+void vm_execute_ret()
+{
+	act(instruction.imm);
+}
+
+/* Execute a single instruction */
+uint vm_execute()
+{
+	switch(instruction.op) {
+	case cmp:
+		vm_execute_cmp();
+		break;
+	case cmp2:
+		vm_execute_cmp2();
+		break;
+	case jmp:
+		vm_execute_jmp();
+		break;
+	case ret:
+		vm_execute_ret();
+		return 1;
+	}
+	return 1;
+}
+
+/* Fetch, decode, and execute a single instruction */
+uint vm_step()
+{
+	vm_fetch();
+	vm_decode();
+	return vm_execute();
+}
